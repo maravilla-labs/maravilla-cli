@@ -80,6 +80,31 @@ self.addEventListener('notificationclick', (event) => {
 });
 ```
 
+### Push on iOS (installed web apps): the rules
+
+iOS delivers web push only to a Home Screen web app, and it is strict. A worker that breaks one of these shows nothing, or loses its subscription.
+
+1. **Always show.** Every `push` event must end in `registration.showNotification(...)` inside `event.waitUntil`. Never skip it because "a tab is visible": on iOS the visibility of a minimised app is unreliable, and a push that shows nothing counts as silent and gets the subscription revoked.
+2. **`renotify` with a `tag`.** A notification with the same `tag` replaces the old one silently. Set `renotify: true` whenever you set a `tag`, and add `timestamp: Date.now()`.
+3. **Retry without options.** If `showNotification` throws (an icon or an option iOS rejects), call it again with just title, body and data.
+4. **The badge is a number.** Call `navigator.setAppBadge(n)` with the real unread count (a no-arg call shows a stuck 1 or nothing), from the worker on every push (`self.navigator.setAppBadge`, check it exists, await, catch). Keep the count in Cache storage or IndexedDB: the page reports the real unread, the worker adds one per push. In the page, set the badge only while `document.visibilityState === "visible"` and never clear it on navigation or when hidden.
+5. **Logs without identity.** Log counts and short codes only (attempted, sent, gone, failed; shown yes/no; badge yes/no). Never endpoints, keys, user ids, titles or error bodies.
+6. **A new worker needs the update.** A fixed worker only takes over after the app is closed or updated; offer an "update" prompt, and test with the app minimised, not open.
+
+```javascript
+self.addEventListener('push', (event) => {
+  const d = event.data?.json() ?? {};
+  const options = { body: d.body, tag: d.tag, renotify: !!d.tag, timestamp: Date.now(), data: { url: d.url ?? '/' } };
+  event.waitUntil((async () => {
+    try { await self.registration.showNotification(d.title ?? 'Notification', options); }
+    catch { await self.registration.showNotification(d.title ?? 'Notification', { body: d.body, data: options.data }); }
+    try { const n = (await readCount()) + 1; await writeCount(n); await self.navigator.setAppBadge?.(n); } catch {}
+  })());
+});
+```
+
+How to test: install the app on the Home Screen, allow notifications from a tap, minimise the app, send a push; the banner and the badge number must appear, and a second push must raise the badge to 2.
+
 ## Server side
 
 ### `send(target, notification)` — fan-out
