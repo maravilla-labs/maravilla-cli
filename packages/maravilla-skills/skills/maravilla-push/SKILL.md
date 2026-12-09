@@ -54,9 +54,17 @@ The server may also prune dead subscriptions automatically on send if the push s
 try { await unregisterPush(id); } catch (err) { /* sub already gone — log and move on */ }
 ```
 
+### Luat sites: use `studio.pwa`, do not copy a worker
+
+On a Luat site, use `studio.pwa` from `@maravilla/studio` >= 0.27 instead of copying a service worker into the template. It carries every iOS rule below (always show, `renotify` with a tag, timestamp, retry without options, counts-only log, real badge count, click focus/navigate with an `OPEN_URL` fallback, `SKIP_WAITING` update toast), so a fix reaches every site.
+
+- **Worker:** a `/sw.js` route returns `require("@maravilla/studio").pwa.worker.build(opts, maravilla.json.encode)`. Options: `version`, `offline`, `start`, `privatePrefixes`, `pagesMax`, `timeoutMs`, `cachePrefix` and `push = { allowedClickPrefixes, allowedClickPatterns, lang, defaultUrl, defaultTitle, badge }`. A click opens only an allowed same-origin path (a prefix, with an optional `/xx` language prefix, or an exact regex pattern), whatever the payload says. Without `push` no push code is generated. The output is deterministic, so the browser sees a new worker only when the config changes. Serve it with `cache-control: no-cache`.
+- **Page:** import `initPwa` from `.luat/packages/@maravilla/studio/src/pwa_client.js` (register, update toast state, install offer, offline state, the `OPEN_URL` listener, which repeats the same allow rule) and the helpers from `push_client.js` (`subscribeDevice`, `unsubscribeDevice`, `installPushLog`, `unsubscribeOnSignOut`). `badgeCount` and `syncBadge` keep the app badge in step with the worker.
+- The site keeps only its configuration, markup, CSS and words. Details: the `studio-luat` README ("The installable app and web push").
+
 ### Service worker
 
-You provide the service worker. Minimal handler:
+Outside Luat, you provide the service worker. Minimal handler:
 
 ```javascript
 // public/sw.js
