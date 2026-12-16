@@ -1,28 +1,31 @@
 ---
 name: maravilla-templates
-description: "Turn a Maravilla Cloud site into a template your organization offers under “New project”: repository layout, the build pipeline, the raisin-package (blueprint, the create-site verb, idempotent post_install hooks, offline hook tests), the `.maravilla/template.yaml` entry (titles and descriptions in en/de/fr/it, preview images, env, Studio requirements), tagging a release and choosing it in the console (Organization settings → Templates). Use when someone wants to make, check, update or publish a project template, starter, blueprint or “app” for their organization."
+description: "Turn a Maravilla Cloud site into a template your organization offers under “New project”: repository layout, the build pipeline, the raisin-package (blueprint, the create-site verb, idempotent post_install hooks, offline hook tests), `.maravilla/template.yaml` (the Studio requirements), tagging a release, and listing it privately in the partner portal (texts in en/de/fr/it, highlights, modules, submitting a version from the repository). Use when someone wants to make, check, update or publish a project template, starter, blueprint or “app” for their organization."
 ---
 
 # Maravilla templates
 
-A **template** is a git repository in your organization's git on Maravilla. You
-add its entry in the console under **Organization settings → Templates**, and from
-then on your organization's **New project** dialog offers it. Only your
-organization sees it. Picking it:
+A **template** is a repository in your organization's git on Maravilla that you
+list in the **partner portal** (Templates). A **private** listing appears under
+**New project** in your own organization, its sandboxes and the client
+organizations you manage. It is free, and nothing is checked or reviewed. Every
+time someone there picks it:
 
-1. creates the project and its empty repository;
-2. for a `studio` template, connects the project to the org's Studio (Studio is
-   switched on if needed) and issues the site's key, preview secret and deploy
+1. the project and its empty repository are created;
+2. for a Studio template, the project is connected to the org's Studio (Studio
+   is switched on if needed), and gets its site key, preview secret and deploy
    token;
-3. writes the template's `env` into the project;
-4. checks the versions (`min_studio`, `min_raisindb`);
-5. copies the repository at the pinned `ref` into the project as one commit on
-   `main`. That push runs the template's own pipeline. The pipeline's
-   `maravilla package deploy` installs `raisin-package/`, and the package's
-   `post_install` hooks run in the org's RaisinDB.
+3. the versions are checked (`min_studio`, `min_raisindb`);
+4. the repository at the published commit is copied into the project as one
+   commit on `main`. That push runs the template's own pipeline: `maravilla
+   package deploy` installs `raisin-package/`, its `post_install` hooks run, and
+   `create-site` makes this project's own site.
 
-A template is a starting point, not a dependency. Projects created earlier keep
-their code when you release a new version.
+One listing gives as many projects as the org needs. Each project gets its own
+site when `template.yaml` declares `studio.instance`; without it the org has one
+site of the template. A template is a starting point, not a dependency: projects
+keep their code when you publish a new version, and they see "Update
+available".
 
 ## Your job, in order
 
@@ -103,80 +106,45 @@ it calls theirs:
 When the person has an existing site, turn its content into the blueprint.
 Do not write a seed script.
 
-### 3. Write `.maravilla/template.yaml`
+### 3. Write `.maravilla/template.yaml` (Studio templates)
 
-This is the template's entry. Commit it in the repository; the console reads it
-at the release tag chosen. All four languages are required for `title` and
-`description`.
+This file tells the platform how to install the template. It is read at the
+commit you publish. Texts, images and modules are not in it; they are the
+listing's, edited in the portal. Only `studio` is read:
 
 ```yaml
-id: venue                      # stable; lowercase, digits, _ or -; max 40; never reuse
-kind: studio                   # studio (runs on the org's Studio) | luat (any app)
-title: { en: Venue, de: Veranstaltungsort, fr: Lieu, it: Luogo }
-description:
-  en: Website for a venue with program, tickets and a shop.
-  de: Website für einen Veranstaltungsort mit Programm, Tickets und Shop.
-  fr: Site pour un lieu avec programme, billets et boutique.
-  it: Sito per un luogo con programma, biglietti e negozio.
-category: events
-# no `source`: it is the repository and release tag chosen in the console
-studio:                        # kind: studio only
-  site_template: connected     # always `connected` for a git template
+studio:
+  site_template: connected     # always `connected`
   story_path: /my-venue        # the story your post_install creates (the org's first site)
-  live_branch: publish         # what visitors read: publish (default for templates) or main
+  live_branch: publish         # what visitors read: publish or main
   min_raisindb: 0.7.31         # required
   min_studio: 0.4.307          # required
   commerce: true               # the site sells: offers "Let buyers create an account"
-  package: my-venue            # manifest `name`; required with site_key_roles
+  package: my-venue            # the raisin-package manifest `name`; never a Maravilla template's
   plan_modules: [ticketing]    # content, events, events_full, ticketing, seating, groups, shop, pos
+  instance:                    # every project its own site (omit: one site per org)
+    function: my-venue-create-site
+    path: /lib/my-venue/create-site
+    default_series: my-venue
+    series_env: VENUE_SERIES
+    store_env: STUDIO_STORE_PATH
   # site_key_roles: [my_venue_site_verbs]   # roles YOUR package ships for the site key
-  # instance:                  # several sites per org; omit = one site per org
-  #   function: my-venue-create-site
-  #   path: /lib/my-venue/create-site
-  #   default_series: my-venue
-  #   series_env: VENUE_SERIES
-env:                           # project variables the template needs
-  - key: VENUE_SERIES
-    value: my-venue
-    description: Shown in the console
-  - key: VENUE_WEBHOOK_SECRET
-    generate: secret           # a random 64-hex secret per project
-previews:                      # https:// images; the first one is the card picture
-  - url: https://<your-site>/previews/home.png
-    alt: { en: Home page, de: Startseite, fr: Page d'accueil, it: Pagina iniziale }
-  - url: https://<your-site>/previews/tickets.png
-    alt: { en: Ticket shop, de: Ticketshop, fr: Billetterie, it: Biglietteria }
 ```
 
-What the console refuses, and why:
+The publish step refuses a file that breaks a rule and names it:
 
-- A repository outside your organization's git. Only your org's own
-  repositories are offered.
-- A branch instead of a release tag. Every new project would get whatever the
-  branch holds that day.
-- A missing language, an unknown `plan_modules` value, an env key that is not
-  `A-Z0-9_`.
-- Variables the platform sets itself:
-  - `RAISINDB_*`
-  - `SITE_DOMAIN`, `SITE_URL`, `PREVIEW_SERVER`
-  - `MARAVILLA_*`
-  - `STUDIO_STORY`, `STUDIO_PREVIEW_SECRET`, `STUDIO_LIVE_BRANCH`, `STUDIO_BUYER_SECRET`
-- `site_key_roles` with `admin` or `studio_*` staff roles.
-- `commercial` (price). Paid templates are not available yet.
-- Preview URLs that are not `https://`.
-- A `package` name that a Maravilla template already uses.
+- a missing `studio` section, `min_raisindb` or `min_studio`;
+- `site_template` other than `connected`;
+- an unknown `plan_modules` value;
+- `site_key_roles` with `admin` or Studio staff roles, or without `package`;
+- a `package` name a Maravilla template uses.
 
-`source`, `visibility` and `publisher` are ignored. An org template is always
-visible only to its org, and it comes from the repository and tag chosen.
+A Luat app (no Studio) needs no file.
 
-**Preview images.** Take screenshots of the running demo site, 16:9, at least
-1600×900, home page first. Host them where they stay reachable over https; the
-demo site's own `static/previews/` is a good place. Write a real `alt` text per
-language.
-
-**Descriptions.** One sentence, saying what the site is for and what it
-includes. Write it in the person's voice, then translate it into the other
-three languages. Ask them to check any language they read.
+Your own project variables are not set from the file yet. Read them with a
+default in code and in `post_install` (`{env:NAME:-default}`); the platform sets
+`STUDIO_STORY`, `SITE_TITLE`, `SITE_URL`, `PREVIEW_SERVER` and the instance's
+`series_env` / `store_env`.
 
 ### 4. Release
 
@@ -187,38 +155,46 @@ git push origin main --tags
 ```
 
 Bump `version` in `raisin-package/manifest.yaml` with every release that
-changes the package. `template.yaml` must be committed in the tagged commit,
-because the console reads it at that tag.
+changes the package. `.maravilla/template.yaml` must be in the tagged commit.
 
-### 5. Choose it in the console
+### 5. List it in the partner portal
 
-1. Go to **Organization settings → Templates → Add template**. This needs
-   module management rights in the org.
-2. Choose the repository, then the release tag.
-3. The console reads `.maravilla/template.yaml` at that tag and shows the card
-   as it will appear under “New project”, or the first rule it breaks.
-4. Press **Publish**.
+1. Open **Templates** in the partner portal. You need your Maravilla account
+   connected, and it must be an owner or admin of your partner organization.
+2. The first time, accept the Publisher Terms.
+3. Create a **private listing**:
+   - a slug;
+   - kind (Studio site or app) and category;
+   - a title, a one-sentence description and a long description (Markdown),
+     with English required and German, French and Italian optional;
+   - 3 to 5 highlights;
+   - the Studio modules the template needs.
 
-The template's id becomes `@<org-handle>/<id>`. To ship a new version, tag a
-new release and use **Update** on the template to choose the new tag. The `id`
-cannot change.
+   Write the texts with the person. Ask what the site is for, write it in their
+   voice, and offer the translations.
+4. On the listing, **submit a version**:
+   - choose the repository;
+   - give the tag (`template-v1.0.0`) or a full commit id;
+   - give a version number (`1.0.0`) and one line on what it contains.
+
+   A private version is live at once.
+5. For a new release: tag it, then submit a version with the new tag and a
+   higher number.
 
 ### 6. Try it
 
-Create a new project from it under **New project** in the org. The project page
-shows each install step: Studio, versions, env, copy, package (waiting for the
-first pipeline run and its `post_install` results) and site. If a step fails,
-fix the cause in the template, release a new tag, choose it with **Update**,
-and press **Retry** on the test project. Before the copy, Retry takes the
-template's current tag.
+Create a new project from it under **New project** in your organization. The
+project page shows each install step: Studio, versions, env, copy, package
+(waiting for the first pipeline run and its `post_install` results) and site.
+If a step fails, fix the cause in the template, tag a new release, submit it as
+a new version, and press **Retry** on the test project.
 
-## Checklist before saving
+## Checklist before publishing
 
 - [ ] The pipeline deploys from a clean clone, and `webhook.deploy: true` is set.
 - [ ] No secrets, `.env` files or org-specific values are in the repository.
 - [ ] The package `version` is bumped, and the hooks are idempotent (run them twice).
-- [ ] `.maravilla/template.yaml` is committed, and the release is a pushed `template-vX.Y.Z` tag.
+- [ ] `.maravilla/template.yaml` (`studio` section) is committed, and the release is a pushed `template-vX.Y.Z` tag.
 - [ ] `node --test scripts/install-hooks.test.mjs` passes (fresh install, second run, second site).
-- [ ] Title and description exist in en, de, fr and it.
-- [ ] Preview images are https, 16:9, and have alt text.
+- [ ] The listing's title, description, long description and highlights are written (English required; offer de, fr, it).
 - [ ] `story_path` matches what `post_install` creates.

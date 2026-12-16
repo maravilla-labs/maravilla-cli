@@ -26,7 +26,7 @@ npx skills add maravilla-labs/maravilla-cli/packages/maravilla-skills
 | **maravilla-frameworks-sveltekit** | `@maravilla-labs/adapter-sveltekit` — the `hooks.server.ts` cookie-binding pattern, form actions, `+page.server.ts` loads. |
 | **maravilla-frameworks-react-router** | `@maravilla-labs/adapter-react-router` — server loaders, auth context propagation. |
 | **maravilla-frameworks-nuxt** | `@maravilla-labs/preset-nitro` — Nitro server middleware for auth binding, Nuxt's `useFetch` against platform endpoints. |
-| **maravilla-templates** | Turn a site into a template your organization offers under “New project”: pipeline, raisin-package + `post_install` hooks, `.maravilla/template.yaml` (4 languages, preview images, env), release tag, Organization settings → Templates. |
+| **maravilla-templates** | Turn a site into a template your organization offers under “New project”: pipeline, raisin-package + `post_install` hooks, `.maravilla/template.yaml` (Studio requirements), release tag, private listing in the partner portal. |
 
 ## Learning path
 

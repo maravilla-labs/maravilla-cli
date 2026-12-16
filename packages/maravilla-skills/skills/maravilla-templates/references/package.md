@@ -279,7 +279,7 @@ Add `node --test scripts/install-hooks.test.mjs` to the pipeline before
 1. Push to `main` of the template repository (it is itself a project, so its
    pipeline deploys it). Check the package node's `post_install_results` in
    Studio.
-2. Tag `template-vX.Y.Z`, then choose that tag under Organization settings →
-   Templates.
+2. Tag `template-vX.Y.Z`, then submit it as a version of your listing in the
+   partner portal (Templates).
 3. Create a test project from it. The install waits for the package at the
    copied version, then calls `create-site` for the project's own site.
